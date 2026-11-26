@@ -1,0 +1,190 @@
+# Instana MCP Source Mapping Configuration
+# Integrates with Instana Model Context Protocol server for Kubernetes and JVM RCA
+# GitHub Issue #228: Integrate Instana MCP With Causa
+# GitHub PR #229: Add Instana MCP diagnostic skill
+
+source: instana-mcp
+version: "1.0"
+description: "Instana MCP integration for K8s and JVM root cause analysis"
+
+supportedRules:
+  - oom-killed       # K8s events + JVM memory metrics
+  - gc-pause         # JVM GC metrics (optional)
+  - deployment       # Release markers
+
+# Instana MCP Tools Configuration
+mcpTools:
+  # Tool 1: Kubernetes Events (OOMKilled, pod failures)
+  - toolName: manage_events
+    operation: get_kubernetes_info_events
+    priority: "high"
+    description: "Fetch Kubernetes pod events (OOMKilled, FailedMount, etc.)"
+    params:
+      time_range: "24h"
+      max_events: 10
+
+    mappings:
+      - id: k8s_termination_reason
+        sourceField: "results.events[].problem"
+        canonicalSignal: TERMINATION_REASON
+        type: string
+        transform: identity
+        confidence: 0.98
+        example: "OOMKilled"
+
+      - id: k8s_error_detail
+        sourceField: "results.events[].detail"
+        canonicalSignal: ERROR_DETAIL
+        type: string
+        transform: identity
+        confidence: 0.95
+
+  # Tool 2: JVM Runtime Snapshot (heap config, GC algorithm)
+  - toolName: manage_infrastructure
+    operation: get_snapshot
+    priority: "high"
+    description: "Fetch JVM config: heap limits, GC algorithm, memory pools"
+    params:
+      plugin: "jvmRuntimePlatform"
+      query: "{pod_name}"
+
+    mappings:
+      - id: jvm_max_heap
+        sourceField: "data.memory.max"
+        canonicalSignal: HEAP_MAX_BYTES
+        type: integer
+        transform: identity
+        confidence: 0.99
+
+      - id: jvm_args
+        sourceField: "data.jvm.args[]"
+        canonicalSignal: JVM_ARGS
+        type: array
+        transform: "parse_jvm_args"
+        confidence: 0.98
+
+      - id: jvm_gc_collectors
+        sourceField: "data.jvm.collectors[]"
+        canonicalSignal: JVM_GC_ALGORITHM
+        type: array
+        transform: identity
+        confidence: 0.99
+
+  # Tool 3: Time-Series Metrics (memory growth, GC trends, threads)
+  - toolName: manage_infrastructure
+    operation: get_entities
+    priority: "high"
+    description: "Fetch JVM time-series metrics (memory, GC, threads)"
+    params:
+      type: "jvmRuntimePlatform"
+      metrics: ["memory.used", "memory.max", "pools.Metaspace", "gc.major.time", "threads.waiting"]
+      granularity: 60000
+      aggregation: "MAX"
+
+    mappings:
+      - id: memory_used_trend
+        sourceField: "metrics.memory.used.MAX.60000[]"
+        canonicalSignal: MEMORY_USED_BYTES
+        type: array
+        transform: "extract_latest"
+        confidence: 0.99
+
+      - id: memory_utilization_trend
+        sourceField: "metrics.memory.used.MAX.60000[]"
+        canonicalSignal: MEMORY_UTILIZATION_TREND
+        type: string
+        transform: "detect_trend"
+        confidence: 0.90
+        description: "INCREASING if memory grows; STABLE if flat"
+
+      - id: gc_pause_time
+        sourceField: "metrics.gc.major.time.MAX.60000[]"
+        canonicalSignal: GC_PAUSE_TIME_MAX
+        type: array
+        transform: "extract_latest"
+        confidence: 0.95
+
+  # Tool 4: Service Golden Signals (throughput, latency, errors)
+  - toolName: manage_applications
+    operation: get_grouped_calls_metrics
+    priority: "high"
+    description: "Fetch service-level throughput, error rate, latency"
+    params:
+      group: "service.name"
+      metrics: ["calls", "errors", "latency"]
+
+    mappings:
+      - id: service_error_rate
+        sourceField: "metrics_summary.error_rate"
+        canonicalSignal: SERVICE_ERROR_RATE
+        type: double
+        transform: "parse_percentage"
+        confidence: 0.98
+
+      - id: service_latency_ms
+        sourceField: "metrics_summary.latency_ms"
+        canonicalSignal: SERVICE_LATENCY_MS
+        type: string
+        transform: identity
+        confidence: 0.98
+
+  # Tool 5: Release Markers (deployment correlation)
+  - toolName: manage_releases
+    operation: get_all_releases
+    priority: "high"
+    description: "Fetch recent deployments to correlate with incidents"
+    params:
+      name_filter: "{service_name}"
+
+    mappings:
+      - id: release_name
+        sourceField: "releases[].name"
+        canonicalSignal: RELEASE_NAME
+        type: string
+        transform: identity
+        confidence: 0.99
+
+      - id: release_timestamp
+        sourceField: "releases[].start"
+        canonicalSignal: RELEASE_TIMESTAMP
+        type: long
+        transform: "timestamp_to_iso8601"
+        confidence: 0.99
+
+transformLibrary:
+  identity:
+    description: "Return value as-is"
+
+  parse_jvm_args:
+    description: "Extract heap limits from JVM arguments"
+
+  detect_trend:
+    description: "Detect if memory is INCREASING, STABLE, or DECREASING"
+
+  extract_latest:
+    description: "Extract the most recent value from time-series"
+
+  parse_percentage:
+    description: "Convert percentage string to decimal"
+
+  timestamp_to_iso8601:
+    description: "Convert Unix timestamp (ms) to ISO8601 format"
+
+compatibilityMatrix:
+  oom-killed:
+    required: [TERMINATION_REASON, MEMORY_UTILIZATION_TREND]
+    supporting: [HEAP_MAX_BYTES, JVM_ARGS]
+    status: "READY"
+
+  gc-pause:
+    required: [GC_PAUSE_TIME_MAX]
+    supporting: [JVM_GC_ALGORITHM]
+    status: "READY"
+
+caching:
+  enabled: true
+  ttl_seconds: 300
+
+errorHandling:
+  strategy: "graceful_degradation"
+  behavior: "Missing Instana signals don't block RCA"
