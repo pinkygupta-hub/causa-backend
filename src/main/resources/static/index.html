@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Causa: Instana Source Onboarding Wizard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            min-height: 600px;
+        }
+
+        .panel {
+            padding: 40px;
+            overflow-y: auto;
+            max-height: 800px;
+        }
+
+        .left-panel {
+            background: #f8f9fa;
+            border-right: 1px solid #e9ecef;
+        }
+
+        .step {
+            margin-bottom: 30px;
+        }
+
+        .step-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #222;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .step-number {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            line-height: 36px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        h3 {
+            margin-bottom: 15px;
+            color: #222;
+            font-size: 1.1em;
+        }
+
+        textarea, input[type="text"], select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 0.9em;
+            margin: 10px 0;
+            background: white;
+        }
+
+        textarea {
+            height: 120px;
+            resize: vertical;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1em;
+            margin: 10px 0;
+            width: 100%;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .success-button {
+            background: #48bb78;
+        }
+
+        .success-button:hover {
+            background: #38a169;
+        }
+
+        .detected-fields {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        .field-item {
+            padding: 10px;
+            background: #f9f9f9;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            margin: 8px 0;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 0.85em;
+        }
+
+        .field-type {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .info-box {
+            background: #e6f3ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 15px 0;
+            font-size: 0.95em;
+        }
+
+        .success-box {
+            background: #c6f6d5;
+            border-left: 4px solid #48bb78;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 15px 0;
+        }
+
+        .right-panel {
+            background: white;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #e9ecef;
+            padding-bottom: 15px;
+        }
+
+        .tab-button {
+            padding: 8px 16px;
+            background: #e9ecef;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .tab-button.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .yaml-box {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 0.85em;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .demo-button {
+            background: #ed8936;
+            padding: 8px 12px;
+            font-size: 0.9em;
+            margin-right: 5px;
+        }
+
+        .demo-button:hover {
+            background: #dd6b20;
+        }
+
+        @media (max-width: 1024px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .left-panel {
+                border-right: none;
+                border-bottom: 1px solid #e9ecef;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 Causa: Instana Source Onboarding</h1>
+            <p class="subtitle">Add Instana to your RCA without writing code</p>
+        </header>
+
+        <div class="content">
+            <!-- LEFT PANEL: STEPS -->
+            <div class="left-panel">
+                <!-- STEP 1: Upload Sample -->
+                <div class="step">
+                    <div class="step-title">
+                        <span class="step-number">1</span>
+                        Upload Sample Data
+                    </div>
+                    <p style="color: #666; margin-bottom: 15px;">Paste JSON response from Instana MCP server</p>
+
+                    <div class="demo-button" style="display: inline-block; cursor: pointer;" onclick="loadInstanaSample()">
+                        📌 Load Demo Sample
+                    </div>
+
+                    <textarea id="jsonInput" placeholder="Paste Instana K8s events, JVM metrics, or Golden Signals JSON here..."></textarea>
+
+                    <div class="info-box">
+                        <strong>Sample:</strong> Paste output from any Instana MCP tool (get_kubernetes_info_events, get_snapshot, get_entities, etc.)
+                    </div>
+
+                    <button onclick="extractFields()">🔍 Detect Fields</button>
+                </div>
+
+                <!-- STEP 2: Review Detected Fields -->
+                <div class="step" id="step2" style="display: none;">
+                    <div class="step-title">
+                        <span class="step-number">2</span>
+                        Detected Fields
+                    </div>
+
+                    <div class="detected-fields" id="detectedFields"></div>
+                    <button onclick="goToMapping()" class="success-button">✓ Next: Map Signals</button>
+                </div>
+
+                <!-- STEP 3: Validation -->
+                <div class="step" id="step3" style="display: none;">
+                    <div class="step-title">
+                        <span class="step-number">3</span>
+                        Validation
+                    </div>
+                    <div id="validationResults"></div>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL: PREVIEW & CONFIG -->
+            <div class="right-panel">
+                <h3>📊 Generated Configuration</h3>
+
+                <div class="tab-buttons">
+                    <button class="tab-button active" onclick="switchTab('preview')">Preview</button>
+                    <button class="tab-button" onclick="switchTab('signals')">Signals</button>
+                    <button class="tab-button" onclick="switchTab('yaml')">YAML Config</button>
+                </div>
+
+                <!-- PREVIEW TAB -->
+                <div id="preview-tab" class="tab-content active">
+                    <h4>Extracted Fields:</h4>
+                    <div class="yaml-box" id="previewArea">No data extracted yet</div>
+                </div>
+
+                <!-- SIGNALS TAB -->
+                <div id="signals-tab" class="tab-content">
+                    <h4>Canonical Signals:</h4>
+                    <div class="yaml-box" id="signalsArea">No signals extracted yet</div>
+                </div>
+
+                <!-- YAML TAB -->
+                <div id="yaml-tab" class="tab-content">
+                    <h4>YAML Mapping:</h4>
+                    <textarea id="yamlOutput" readonly style="height: 300px; background: #f5f5f5;">source: instana-mcp
+version: "1.0"
+
+mappings:
+  # Mappings will appear here after extraction
+
+compatibilityMatrix:
+  oom-killed: READY
+  gc-pause: READY</textarea>
+
+                    <button onclick="copyYAML()" class="success-button">📋 Copy YAML</button>
+                    <button onclick="downloadYAML()" class="success-button">⬇️ Download YAML</button>
+                </div>
+
+                <!-- ACTION BUTTONS -->
+                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
+                    <button onclick="resetForm()" style="background: #6c757d;">🔄 Reset</button>
+                    <button onclick="createSource()" class="success-button" style="margin-top: 10px;">✨ Create Source Config</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sample Instana data for demo
+        const INSTANA_SAMPLE = {
+            k8s_events: `{
+  "results": {
+    "events": [
+      {
+        "eventId": "evt-oom-001",
+        "entityLabel": "default/quarkus-app-7d9f8b6c5-abcde",
+        "title": "OOMKilled",
+        "message": "Memory limit exceeded: container terminated by OOM killer (exit code 137)",
+        "probableCause": {
+          "problem": "OOMKilled: Java heap space exhaustion",
+          "problemDescription": "Container exceeded memory limit. The Kubernetes OOM killer terminated the process with signal SIGKILL (exit code 137)"
+        }
+      }
+    ]
+  }
+}`,
+            jvm_metrics: `{
+  "results": {
+    "metrics": [
+      {
+        "timestamp": 1726920000000,
+        "values": [
+          {"metric": "memory.used", "value": 157286400, "unit": "bytes"},
+          {"metric": "memory.max", "value": 218955776, "unit": "bytes"}
+        ]
+      },
+      {
+        "timestamp": 1726920120000,
+        "values": [
+          {"metric": "memory.used", "value": 210763776, "unit": "bytes"},
+          {"metric": "memory.max", "value": 218955776, "unit": "bytes"}
+        ]
+      }
+    ]
+  }
+}`
+        };
+
+        let detectedFields = [];
+        let mappedSignals = [];
+
+        function loadInstanaSample() {
+            const choice = prompt("Load which sample?\n1. K8s Events (OOMKilled)\n2. JVM Metrics (memory trend)\n\nEnter 1 or 2:");
+            if (choice === "1") {
+                document.getElementById('jsonInput').value = INSTANA_SAMPLE.k8s_events;
+            } else if (choice === "2") {
+                document.getElementById('jsonInput').value = INSTANA_SAMPLE.jvm_metrics;
+            }
+            extractFields();
+        }
+
+        function extractFields() {
+            const jsonText = document.getElementById('jsonInput').value.trim();
+
+            if (!jsonText) {
+                alert('Please paste JSON data first');
+                return;
+            }
+
+            try {
+                const data = JSON.parse(jsonText);
+                detectedFields = extractJsonPaths(data);
+
+                // Display results
+                const fieldsDiv = document.getElementById('previewArea');
+                fieldsDiv.innerHTML = `<strong>Detected ${detectedFields.length} fields:</strong>\n\n${
+                    detectedFields.map(f =>
+                        `${f.path}\n  type: ${f.type}\n  sample: ${f.sample}\n`
+                    ).join('\n')
+                }`;
+
+                // Show step 2
+                document.getElementById('step2').style.display = 'block';
+                goToMapping();
+
+            } catch (e) {
+                alert('Invalid JSON: ' + e.message);
+            }
+        }
+
+        function extractJsonPaths(obj, prefix = '') {
+            const fields = [];
+
+            if (Array.isArray(obj)) {
+                if (obj.length > 0) {
+                    const item = obj[0];
+                    if (typeof item === 'object') {
+                        Object.keys(item).forEach(key => {
+                            fields.push(...extractJsonPaths(item[key], prefix + '[0].' + key));
+                        });
+                    }
+                }
+            } else if (typeof obj === 'object' && obj !== null) {
+                Object.keys(obj).forEach(key => {
+                    const newPrefix = prefix ? prefix + '.' + key : key;
+                    const value = obj[key];
+
+                    if (typeof value === 'object') {
+                        fields.push(...extractJsonPaths(value, newPrefix));
+                    } else {
+                        fields.push({
+                            path: newPrefix,
+                            type: typeof value,
+                            sample: value
+                        });
+                    }
+                });
+            } else {
+                fields.push({
+                    path: prefix,
+                    type: typeof obj,
+                    sample: obj
+                });
+            }
+
+            return fields;
+        }
+
+        function goToMapping() {
+            const fieldsDiv = document.getElementById('detectedFields');
+            fieldsDiv.innerHTML = `
+                <div style="margin-bottom: 15px;">
+                    ${detectedFields.map((field, idx) => `
+                        <div style="padding: 10px; background: white; border: 1px solid #ddd; border-radius: 4px; margin: 8px 0;">
+                            <strong>${field.path}</strong>
+                            <div style="font-size: 0.9em; color: #666;">Type: <span style="color: #667eea;">${field.type}</span></div>
+                            <div style="font-size: 0.85em; color: #999;">Sample: ${field.sample}</div>
+                            <select id="signal-${idx}" onchange="updateMapping()" style="margin-top: 10px; width: 100%;">
+                                <option value="">-- Select canonical signal --</option>
+                                <option value="terminationReason">terminationReason (pod termination reason)</option>
+                                <option value="exitCode">exitCode (process exit code)</option>
+                                <option value="heapMaxBytes">heapMaxBytes (JVM heap limit)</option>
+                                <option value="memoryUtilizationTrend">memoryUtilizationTrend (INCREASING/STABLE)</option>
+                                <option value="heapUsageRatio">heapUsageRatio (memory.used / memory.max)</option>
+                                <option value="serviceErrorRate">serviceErrorRate (% errors)</option>
+                                <option value="serviceLatencyMs">serviceLatencyMs (latency)</option>
+                                <option value="releaseName">releaseName (deployment)</option>
+                            </select>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            updateMapping();
+            document.getElementById('step3').style.display = 'block';
+        }
+
+        function updateMapping() {
+            mappedSignals = [];
+            detectedFields.forEach((field, idx) => {
+                const signal = document.getElementById(`signal-${idx}`).value;
+                if (signal) {
+                    mappedSignals.push({
+                        path: field.path,
+                        signal: signal,
+                        type: field.type
+                    });
+                }
+            });
+
+            // Update signals tab
+            const signalsDiv = document.getElementById('signalsArea');
+            if (mappedSignals.length > 0) {
+                signalsDiv.innerHTML = mappedSignals.map(m =>
+                    `Signal("${m.signal}", value)\n  ← ${m.path} [${m.type}]`
+                ).join('\n\n');
+            }
+
+            // Update YAML
+            updateYAML();
+
+            // Run validation
+            validateSource();
+        }
+
+        function updateYAML() {
+            const yaml = `source: instana-mcp
+version: "1.0"
+
+mappings:
+${mappedSignals.map(m => `  - sourceField: "${m.path}"
+    canonicalSignal: ${m.signal}
+    type: ${m.type}
+    transform: identity`).join('\n')}
+
+compatibilityMatrix:
+  oom-killed:
+    required: [terminationReason, exitCode]
+    supporting: [heapMaxBytes, memoryUtilizationTrend, heapUsageRatio]
+    status: "READY"
+
+  gc-pause:
+    supporting: [heapMaxBytes, memoryUtilizationTrend]
+    status: "PARTIAL"`;
+            document.getElementById('yamlOutput').value = yaml;
+        }
+
+        function validateSource() {
+            const resultsDiv = document.getElementById('validationResults');
+
+            if (mappedSignals.length === 0) {
+                resultsDiv.innerHTML = '<p style="color: #999;">Map some signals first...</p>';
+                return;
+            }
+
+            const signals = mappedSignals.map(m => m.signal);
+            const oomRequired = ['terminationReason', 'exitCode'];
+            const oomReady = oomRequired.every(s => signals.includes(s));
+
+            resultsDiv.innerHTML = `
+                <div style="padding: 15px; background: ${oomReady ? '#c6f6d5' : '#feebc8'}; border-radius: 6px; margin-top: 15px;">
+                    <strong style="color: ${oomReady ? '#22543d' : '#7c2d12'};">
+                        ${oomReady ? '✅ OOM Rule: READY' : '⚠️ OOM Rule: PARTIAL'}
+                    </strong>
+                    <p style="margin-top: 10px; font-size: 0.9em;">
+                        ${oomReady ?
+                            'This source has all required signals for OOM validation' :
+                            'Missing: ' + oomRequired.filter(s => !signals.includes(s)).join(', ')}
+                    </p>
+                </div>
+            `;
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function copyYAML() {
+            const yaml = document.getElementById('yamlOutput').value;
+            navigator.clipboard.writeText(yaml).then(() => {
+                alert('✓ YAML copied to clipboard!');
+            });
+        }
+
+        function downloadYAML() {
+            const yaml = document.getElementById('yamlOutput').value;
+            const blob = new Blob([yaml], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'instana-mcp.yml';
+            a.click();
+        }
+
+        function createSource() {
+            if (mappedSignals.length === 0) {
+                alert('Please map at least one signal');
+                return;
+            }
+
+            alert('✨ Source configuration created!\n\n' +
+                  'Next steps:\n' +
+                  '1. Download the YAML file\n' +
+                  '2. Place it in src/main/resources/sources/\n' +
+                  '3. GenericSignalExtractor will read it automatically\n' +
+                  '4. Done! No code changes needed.');
+        }
+
+        function resetForm() {
+            document.getElementById('jsonInput').value = '';
+            document.getElementById('previewArea').innerHTML = 'No data extracted yet';
+            document.getElementById('detectedFields').innerHTML = '';
+            document.getElementById('signalsArea').innerHTML = 'No signals extracted yet';
+            document.getElementById('validationResults').innerHTML = '';
+            document.getElementById('yamlOutput').value = `source: instana-mcp
+version: "1.0"
+
+mappings:
+  # Mappings will appear here`;
+            document.getElementById('step2').style.display = 'none';
+            document.getElementById('step3').style.display = 'none';
+            detectedFields = [];
+            mappedSignals = [];
+        }
+    </script>
+</body>
+</html>
