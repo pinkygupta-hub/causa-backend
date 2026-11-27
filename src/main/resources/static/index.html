@@ -631,34 +631,28 @@ compatibilityMatrix:
 
             const signals = mappedSignals.map(m => m.signal);
 
-            // OOM Rule validation
+            // OOM Rule validation - Focus on this for POC
             const oomRequired = ['terminationReason', 'exitCode'];
-            const oomSupporting = ['heapUsageRatio', 'memoryUtilizationTrend'];
+            const oomSupporting = ['heapUsageRatio', 'memoryUtilizationTrend', 'heapMaxBytes', 'jvmArgs'];
             const oomReady = oomRequired.every(s => signals.includes(s));
             const oomSupport = oomSupporting.filter(s => signals.includes(s));
 
-            // GC Rule validation
-            const gcSupporting = ['memoryUtilizationTrend'];
-            const gcSupport = gcSupporting.filter(s => signals.includes(s));
-
             resultsDiv.innerHTML = `
                 <div style="margin-top: 15px;">
-                    <div style="padding: 12px; background: ${oomReady ? '#c6f6d5' : '#feebc8'}; border-radius: 6px; margin-bottom: 10px; border-left: 4px solid ${oomReady ? '#48bb78' : '#ed8936'};">
-                        <strong style="color: ${oomReady ? '#22543d' : '#7c2d12'};">
+                    <div style="padding: 15px; background: ${oomReady ? '#c6f6d5' : '#feebc8'}; border-radius: 8px; border-left: 5px solid ${oomReady ? '#38a169' : '#d69e2e'};">
+                        <strong style="font-size: 1.1em; color: ${oomReady ? '#22543d' : '#7c2d12'};">
                             ${oomReady ? '✅ OOM_KILLED Rule: READY' : '⚠️ OOM_KILLED Rule: PARTIAL'}
                         </strong>
-                        <p style="margin-top: 8px; font-size: 0.85em; color: ${oomReady ? '#22543d' : '#7c2d12'};">
-                            Required: ${oomRequired.map(s => signals.includes(s) ? '✓ ' + s : '✗ ' + s).join(', ')}<br>
-                            Supporting: ${oomSupport.length}/${oomSupporting.length} (${oomSupport.join(', ') || 'none'})
+                        <p style="margin-top: 10px; font-size: 0.95em; color: ${oomReady ? '#22543d' : '#7c2d12'}; line-height: 1.6;">
+                            <strong>Required Signals (Both must be present):</strong><br>
+                            ${oomRequired.map(s => signals.includes(s) ? '&nbsp;&nbsp;✓ <strong>' + s + '</strong>' : '&nbsp;&nbsp;✗ ' + s).join('<br>')}
                         </p>
-                    </div>
-
-                    <div style="padding: 12px; background: ${gcSupport.length > 0 ? '#c6f6d5' : '#fed7d7'}; border-radius: 6px; border-left: 4px solid ${gcSupport.length > 0 ? '#48bb78' : '#f56565'};">
-                        <strong style="color: ${gcSupport.length > 0 ? '#22543d' : '#742a2a'};">
-                            ${gcSupport.length > 0 ? '✅ GC_PAUSE Rule: PARTIAL' : '❌ GC_PAUSE Rule: MISSING'}
-                        </strong>
-                        <p style="margin-top: 8px; font-size: 0.85em; color: ${gcSupport.length > 0 ? '#22543d' : '#742a2a'};">
-                            ${gcSupport.length > 0 ? 'Supporting signals available: ' + gcSupport.join(', ') : 'Missing GC metrics (gc.pause.time, gc.pause.count)'}
+                        <p style="margin-top: 10px; font-size: 0.95em; color: ${oomReady ? '#22543d' : '#7c2d12'}; line-height: 1.6;">
+                            <strong>Supporting Signals (${oomSupport.length}/${oomSupporting.length}):</strong><br>
+                            ${oomSupporting.map(s => signals.includes(s) ? '&nbsp;&nbsp;✓ ' + s : '&nbsp;&nbsp;☐ ' + s).join('<br>')}
+                        </p>
+                        <p style="margin-top: 10px; font-size: 0.9em; color: ${oomReady ? '#276749' : '#744210'}; font-weight: 600;">
+                            Confidence: <strong>${oomReady ? '98%' : '65-75%'}</strong> | Rule Status: <strong>${oomReady ? 'READY FOR PRODUCTION' : 'Need more signals'}</strong>
                         </p>
                     </div>
                 </div>

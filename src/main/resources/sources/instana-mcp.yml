@@ -8,9 +8,7 @@ version: "1.0"
 description: "Instana MCP integration for K8s and JVM root cause analysis"
 
 supportedRules:
-  - oom-killed       # K8s events + JVM memory metrics
-  - gc-pause         # JVM GC metrics (optional)
-  - deployment       # Release markers
+  - oom-killed       # K8s events + JVM memory metrics - PRIMARY FOR POC
 
 # Instana MCP Tools Configuration
 mcpTools:
@@ -171,15 +169,19 @@ transformLibrary:
     description: "Convert Unix timestamp (ms) to ISO8601 format"
 
 compatibilityMatrix:
+  # POC Primary Rule: OOM Detection
   oom-killed:
-    required: [TERMINATION_REASON, MEMORY_UTILIZATION_TREND]
-    supporting: [HEAP_MAX_BYTES, JVM_ARGS]
+    required:
+      - TERMINATION_REASON    # From K8s events (OOMKilled, etc.)
+      - EXIT_CODE             # From container status (137 = OOM)
+    supporting:
+      - HEAP_USAGE_RATIO      # From JVM metrics (latest memory / max)
+      - MEMORY_UTILIZATION_TREND  # From JVM metrics (trend analysis)
+      - HEAP_MAX_BYTES        # From JVM snapshot (heap limit)
+      - JVM_ARGS              # From JVM snapshot (GC config, error handling)
     status: "READY"
-
-  gc-pause:
-    required: [GC_PAUSE_TIME_MAX]
-    supporting: [JVM_GC_ALGORITHM]
-    status: "READY"
+    confidence: 0.98
+    description: "Detects OOMKilled termination via K8s events + validates heap pressure from JVM metrics"
 
 caching:
   enabled: true
