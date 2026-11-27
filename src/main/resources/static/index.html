@@ -258,25 +258,35 @@
         <div class="content">
             <!-- LEFT PANEL: STEPS -->
             <div class="left-panel">
-                <!-- STEP 1: Upload Sample -->
+                <!-- STEP 1: Upload Multiple Samples -->
                 <div class="step">
                     <div class="step-title">
                         <span class="step-number">1</span>
                         Upload Sample Data
                     </div>
-                    <p style="color: #666; margin-bottom: 15px;">Paste JSON response from Instana MCP server</p>
+                    <p style="color: #666; margin-bottom: 15px;">Paste JSON responses from Instana MCP tools</p>
 
-                    <div class="demo-button" style="display: inline-block; cursor: pointer;" onclick="loadInstanaSample()">
-                        📌 Load Demo Sample
+                    <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                        <button class="demo-button" style="flex: 1; padding: 8px; font-size: 0.9em;" onclick="loadInstanaKubernetesEvents()">
+                            📌 K8s Events
+                        </button>
+                        <button class="demo-button" style="flex: 1; padding: 8px; font-size: 0.9em;" onclick="loadInstanaJvmMetrics()">
+                            📌 JVM Metrics
+                        </button>
+                        <button class="demo-button" style="flex: 1; padding: 8px; font-size: 0.9em; background: #ed8936;" onclick="loadBothSamples()">
+                            📌 Load Both
+                        </button>
                     </div>
 
-                    <textarea id="jsonInput" placeholder="Paste Instana K8s events, JVM metrics, or Golden Signals JSON here..."></textarea>
+                    <div id="samplesContainer"></div>
+
+                    <button onclick="addSample()" style="background: #6c757d; margin-bottom: 15px;">+ Add Another Sample</button>
 
                     <div class="info-box">
-                        <strong>Sample:</strong> Paste output from any Instana MCP tool (get_kubernetes_info_events, get_snapshot, get_entities, etc.)
+                        <strong>Multi-Sample:</strong> Add multiple Instana tools (K8s Events, JVM Metrics, Golden Signals, Releases) to map all signals at once
                     </div>
 
-                    <button onclick="extractFields()">🔍 Detect Fields</button>
+                    <button onclick="extractFieldsFromAll()" class="success-button">🔍 Detect Fields from All Samples</button>
                 </div>
 
                 <!-- STEP 2: Review Detected Fields -->
@@ -350,8 +360,11 @@ compatibilityMatrix:
 
     <script>
         // Sample Instana data for demo
-        const INSTANA_SAMPLE = {
-            k8s_events: `{
+        const INSTANA_SAMPLES = {
+            k8s_events: {
+                name: "Instana K8s Events",
+                tool: "manage_events::get_kubernetes_info_events",
+                json: `{
   "results": {
     "events": [
       {
@@ -366,59 +379,119 @@ compatibilityMatrix:
       }
     ]
   }
-}`,
-            jvm_metrics: `{
+}`
+            },
+            jvm_metrics: {
+                name: "Instana JVM Metrics",
+                tool: "manage_infrastructure::get_entities",
+                json: `{
   "results": {
     "metrics": [
       {
         "timestamp": 1726920000000,
         "values": [
           {"metric": "memory.used", "value": 157286400, "unit": "bytes"},
-          {"metric": "memory.max", "value": 218955776, "unit": "bytes"}
+          {"metric": "memory.max", "value": 218955776, "unit": "bytes"},
+          {"metric": "threads.waiting", "value": 5}
         ]
       },
       {
         "timestamp": 1726920120000,
         "values": [
           {"metric": "memory.used", "value": 210763776, "unit": "bytes"},
-          {"metric": "memory.max", "value": 218955776, "unit": "bytes"}
+          {"metric": "memory.max", "value": 218955776, "unit": "bytes"},
+          {"metric": "threads.waiting", "value": 12}
         ]
       }
     ]
   }
 }`
+            }
         };
 
+        let samples = [];
         let detectedFields = [];
         let mappedSignals = [];
+        let sampleIdCounter = 0;
 
-        function loadInstanaSample() {
-            const choice = prompt("Load which sample?\n1. K8s Events (OOMKilled)\n2. JVM Metrics (memory trend)\n\nEnter 1 or 2:");
-            if (choice === "1") {
-                document.getElementById('jsonInput').value = INSTANA_SAMPLE.k8s_events;
-            } else if (choice === "2") {
-                document.getElementById('jsonInput').value = INSTANA_SAMPLE.jvm_metrics;
-            }
-            extractFields();
+        function renderSamples() {
+            const container = document.getElementById('samplesContainer');
+            container.innerHTML = samples.map((sample, idx) => `
+                <div style="border: 2px solid #667eea; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <h4 style="margin: 0; color: #667eea;">Sample ${idx + 1}: ${sample.name || 'JSON Data'}</h4>
+                        <button onclick="removeSample(${idx})" style="background: #f56565; padding: 4px 8px; font-size: 0.85em; width: auto;">✕ Remove</button>
+                    </div>
+                    <textarea id="sample-${idx}" class="json-input" placeholder="Paste JSON here..." style="margin-bottom: 10px;">${sample.json}</textarea>
+                </div>
+            `).join('');
         }
 
-        function extractFields() {
-            const jsonText = document.getElementById('jsonInput').value.trim();
+        function addSample() {
+            samples.push({ id: sampleIdCounter++, name: '', json: '' });
+            renderSamples();
+        }
 
-            if (!jsonText) {
-                alert('Please paste JSON data first');
+        function removeSample(idx) {
+            samples.splice(idx, 1);
+            renderSamples();
+        }
+
+        function loadInstanaKubernetesEvents() {
+            samples = [{ id: 0, ...INSTANA_SAMPLES.k8s_events }];
+            sampleIdCounter = 1;
+            renderSamples();
+        }
+
+        function loadInstanaJvmMetrics() {
+            samples = [{ id: 0, ...INSTANA_SAMPLES.jvm_metrics }];
+            sampleIdCounter = 1;
+            renderSamples();
+        }
+
+        function loadBothSamples() {
+            samples = [
+                { id: 0, ...INSTANA_SAMPLES.k8s_events },
+                { id: 1, ...INSTANA_SAMPLES.jvm_metrics }
+            ];
+            sampleIdCounter = 2;
+            renderSamples();
+        }
+
+        function extractFieldsFromAll() {
+            if (samples.length === 0) {
+                alert('Please paste or load sample data first');
                 return;
             }
 
             try {
-                const data = JSON.parse(jsonText);
-                detectedFields = extractJsonPaths(data);
+                detectedFields = [];
+                let sampleCount = 0;
+
+                samples.forEach((sample, sampleIdx) => {
+                    const jsonText = document.getElementById(`sample-${sampleIdx}`).value.trim();
+                    if (jsonText) {
+                        try {
+                            const data = JSON.parse(jsonText);
+                            const fields = extractJsonPaths(data);
+                            detectedFields = detectedFields.concat(fields);
+                            sampleCount++;
+                        } catch (e) {
+                            console.warn(`Sample ${sampleIdx + 1} parse error: ${e.message}`);
+                        }
+                    }
+                });
+
+                if (detectedFields.length === 0) {
+                    alert('No valid JSON found in samples');
+                    return;
+                }
 
                 // Display results
                 const fieldsDiv = document.getElementById('previewArea');
-                fieldsDiv.innerHTML = `<strong>Detected ${detectedFields.length} fields:</strong>\n\n${
-                    detectedFields.map(f =>
-                        `${f.path}\n  type: ${f.type}\n  sample: ${f.sample}\n`
+                fieldsDiv.innerHTML = `<strong>Detected ${detectedFields.length} fields from ${sampleCount} sample(s):</strong>\n\n${
+                    detectedFields.map((f, idx) =>
+                        `${idx + 1}. ${f.path}\n   type: ${f.type}\n   sample: ${f.sample}\n`
                     ).join('\n')
                 }`;
 
@@ -427,7 +500,7 @@ compatibilityMatrix:
                 goToMapping();
 
             } catch (e) {
-                alert('Invalid JSON: ' + e.message);
+                alert('Error processing samples: ' + e.message);
             }
         }
 
@@ -557,19 +630,37 @@ compatibilityMatrix:
             }
 
             const signals = mappedSignals.map(m => m.signal);
+
+            // OOM Rule validation
             const oomRequired = ['terminationReason', 'exitCode'];
+            const oomSupporting = ['heapUsageRatio', 'memoryUtilizationTrend'];
             const oomReady = oomRequired.every(s => signals.includes(s));
+            const oomSupport = oomSupporting.filter(s => signals.includes(s));
+
+            // GC Rule validation
+            const gcSupporting = ['memoryUtilizationTrend'];
+            const gcSupport = gcSupporting.filter(s => signals.includes(s));
 
             resultsDiv.innerHTML = `
-                <div style="padding: 15px; background: ${oomReady ? '#c6f6d5' : '#feebc8'}; border-radius: 6px; margin-top: 15px;">
-                    <strong style="color: ${oomReady ? '#22543d' : '#7c2d12'};">
-                        ${oomReady ? '✅ OOM Rule: READY' : '⚠️ OOM Rule: PARTIAL'}
-                    </strong>
-                    <p style="margin-top: 10px; font-size: 0.9em;">
-                        ${oomReady ?
-                            'This source has all required signals for OOM validation' :
-                            'Missing: ' + oomRequired.filter(s => !signals.includes(s)).join(', ')}
-                    </p>
+                <div style="margin-top: 15px;">
+                    <div style="padding: 12px; background: ${oomReady ? '#c6f6d5' : '#feebc8'}; border-radius: 6px; margin-bottom: 10px; border-left: 4px solid ${oomReady ? '#48bb78' : '#ed8936'};">
+                        <strong style="color: ${oomReady ? '#22543d' : '#7c2d12'};">
+                            ${oomReady ? '✅ OOM_KILLED Rule: READY' : '⚠️ OOM_KILLED Rule: PARTIAL'}
+                        </strong>
+                        <p style="margin-top: 8px; font-size: 0.85em; color: ${oomReady ? '#22543d' : '#7c2d12'};">
+                            Required: ${oomRequired.map(s => signals.includes(s) ? '✓ ' + s : '✗ ' + s).join(', ')}<br>
+                            Supporting: ${oomSupport.length}/${oomSupporting.length} (${oomSupport.join(', ') || 'none'})
+                        </p>
+                    </div>
+
+                    <div style="padding: 12px; background: ${gcSupport.length > 0 ? '#c6f6d5' : '#fed7d7'}; border-radius: 6px; border-left: 4px solid ${gcSupport.length > 0 ? '#48bb78' : '#f56565'};">
+                        <strong style="color: ${gcSupport.length > 0 ? '#22543d' : '#742a2a'};">
+                            ${gcSupport.length > 0 ? '✅ GC_PAUSE Rule: PARTIAL' : '❌ GC_PAUSE Rule: MISSING'}
+                        </strong>
+                        <p style="margin-top: 8px; font-size: 0.85em; color: ${gcSupport.length > 0 ? '#22543d' : '#742a2a'};">
+                            ${gcSupport.length > 0 ? 'Supporting signals available: ' + gcSupport.join(', ') : 'Missing GC metrics (gc.pause.time, gc.pause.count)'}
+                        </p>
+                    </div>
                 </div>
             `;
         }
