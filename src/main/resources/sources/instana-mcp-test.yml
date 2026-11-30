@@ -1,0 +1,281 @@
+# Instana MCP Test Configuration - Ready to Run OOM Case
+# Based on actual Instana samples from GitHub Issue #228
+# 13 Canonical Signals (Diagnostic only)
+
+source: instana-mcp
+version: "1.0"
+description: "Test YAML with actual Instana data mappings for OOM scenario"
+
+supportedRules:
+  - oom-killed
+
+# ============================================================================
+# SIGNAL MAPPINGS - Explicit Instana → Canonical
+# ============================================================================
+
+mcpTools:
+  # ========================================================================
+  # Tool 1: Kubernetes Events
+  # Maps K8s events to terminate reason signals
+  # ========================================================================
+  - toolName: manage_events
+    operation: get_kubernetes_info_events
+    priority: "high"
+    description: "K8s pod events (OOMKilled, pod failures)"
+
+    mappings:
+      # TIER 1: CRITICAL - Prove it's OOM
+
+      # Mapping 1: K8s event problem → terminationReason
+      - id: map_k8s_problem_to_termination
+        sourceField: "results.events[0].problem"
+        # Example Instana data: "results.events[0].problem" = "OOMKilled"
+        canonicalSignal: TERMINATION_REASON
+        tier: 1
+        type: string
+        transform: identity
+        confidence: 0.98
+        example: "OOMKilled"
+        description: "K8s pod termination reason"
+
+      # Mapping 2: K8s event title → eventTitle
+      - id: map_k8s_title_to_event_title
+        sourceField: "results.events[0].title"
+        # Example Instana data: "results.events[0].title" = "OOMKilled"
+        canonicalSignal: EVENT_TITLE
+        tier: 1
+        type: string
+        transform: identity
+        confidence: 0.95
+        example: "OOMKilled"
+        description: "K8s event summary"
+
+  # ========================================================================
+  # Tool 2: JVM Runtime Snapshot
+  # Maps JVM configuration to signal limits
+  # ========================================================================
+  - toolName: manage_infrastructure
+    operation: get_snapshot
+    priority: "high"
+    description: "JVM config (heap limits, GC algorithm, args)"
+
+    mappings:
+      # TIER 1: CRITICAL - Exit code detection
+
+      # Mapping 3: JVM exit code
+      - id: map_jvm_exit_code
+        sourceField: "data.jvm.args[0]"
+        # Example: Extract "137" from args if present, or default from termination
+        canonicalSignal: EXIT_CODE
+        tier: 1
+        type: integer
+        transform: extract_number
+        confidence: 0.95
+        example: 137
+        description: "Container exit code (137=OOM)"
+
+      # TIER 2: ESSENTIAL - Heap configuration
+
+      # Mapping 4: Heap maximum bytes
+      - id: map_heap_max
+        sourceField: "data.memory.max"
+        # Example Instana data: "data.memory.max" = 1528823808
+        canonicalSignal: HEAP_MAX_BYTES
+        tier: 2
+        type: long
+        transform: identity
+        confidence: 0.99
+        example: 1528823808
+        description: "JVM heap limit in bytes"
+
+      # TIER 3: SUPPORTING - GC and JVM configuration
+
+      # Mapping 5: GC algorithm
+      - id: map_gc_algorithm
+        sourceField: "data.jvm.collectors[0]"
+        # Example: "data.jvm.collectors" = ["PS MarkSweep", "PS Scavenge"]
+        canonicalSignal: JVM_GC_ALGORITHM
+        tier: 3
+        type: array
+        transform: identity
+        confidence: 0.99
+        example: "PS MarkSweep"
+        description: "Garbage collector type"
+
+      # Mapping 6: JVM startup arguments
+      - id: map_jvm_args
+        sourceField: "data.jvm.args"
+        # Example: ["XX:+ExitOnOutOfMemoryError", "-XX:+UseParallelGC", ...]
+        canonicalSignal: JVM_ARGS
+        tier: 3
+        type: array
+        transform: parse_jvm_args
+        confidence: 0.98
+        description: "JVM startup flags"
+
+      # Mapping 7: JVM version
+      - id: map_jvm_version
+        sourceField: "data.jvm.version"
+        # Example: "data.jvm.version" = "21.0.12.1"
+        canonicalSignal: JVM_VERSION
+        tier: 3
+        type: string
+        transform: identity
+        confidence: 0.99
+        example: "21.0.12.1"
+        description: "Java version"
+
+  # ========================================================================
+  # Tool 3: Time-Series Metrics
+  # Maps JVM metrics to memory and GC signals
+  # ========================================================================
+  - toolName: manage_infrastructure
+    operation: get_entities
+    priority: "high"
+    description: "JVM time-series metrics (memory, GC, threads)"
+
+    mappings:
+      # TIER 2: ESSENTIAL - Memory measurements
+
+      # Mapping 8: Latest heap usage in bytes
+      - id: map_heap_used
+        sourceField: "items[0].metrics.memory.used.MAX.60000[3][1]"
+        # Example path breakdown:
+        #   items[0]                      = First JVM instance
+        #   .metrics                      = Metrics object
+        #   .memory.used.MAX.60000        = Memory used (max aggregation, 60s granularity)
+        #   [3]                           = Latest data point (index 3)
+        #   [1]                           = Value part of [timestamp, value] pair
+        # Example data: 33716408 (33.7 MB)
+        canonicalSignal: HEAP_USAGE_BYTES
+        tier: 2
+        type: long
+        transform: extract_latest
+        confidence: 0.95
+        example: 33716408
+        description: "Current heap usage bytes"
+
+      # Mapping 9: Heap usage ratio (percentage)
+      - id: map_heap_ratio
+        sourceField: "items[0].metrics.memory.used.MAX.60000"
+        # Uses all data points to calculate: latest_used / max_heap
+        # Example: 33716408 / 1528823808 = 0.022 (2.2%)
+        # At OOM: 0.95-1.0 (95-100%)
+        canonicalSignal: HEAP_USAGE_RATIO
+        tier: 2
+        type: double
+        transform: calculate_ratio
+        confidence: 0.95
+        example: 0.98
+        description: "Heap usage percentage (0.0-1.0)"
+
+      # Mapping 10: Memory trend (INCREASING/STABLE/DECREASING)
+      - id: map_memory_trend
+        sourceField: "items[0].metrics.memory.used.MAX.60000"
+        # Analyzes all data points:
+        #   30MB → 31MB → 33MB → 33MB
+        # Trend: INCREASING (first 3), then STABLE
+        # At OOM: INCREASING (memory growing until crash)
+        canonicalSignal: MEMORY_UTILIZATION_TREND
+        tier: 2
+        type: string
+        transform: detect_trend
+        confidence: 0.90
+        example: "INCREASING"
+        description: "Memory growth pattern"
+
+      # Mapping 11: Metaspace (non-heap)
+      - id: map_metaspace_used
+        sourceField: "items[0].metrics.pools.Metaspace.MAX.60000[0][1]"
+        # Example: "items[0].metrics.pools.Metaspace.MAX.60000[0][1]" = 54741312
+        canonicalSignal: METASPACE_USED_BYTES
+        tier: 2
+        type: long
+        transform: extract_latest
+        confidence: 0.95
+        example: 54741312
+        description: "Non-heap memory (Metaspace)"
+
+      # TIER 3: SUPPORTING - GC activity
+
+      # Mapping 12: GC pause time
+      - id: map_gc_pause
+        sourceField: "items[0].metrics.gc.major.time.MAX.60000[2][1]"
+        # Example path:
+        #   items[0].metrics.gc.major.time.MAX.60000  = Major GC pauses
+        #   [2]                                        = Latest/3rd point
+        #   [1]                                        = Value (milliseconds)
+        # Data points: 125ms → 142ms → 158ms (increasing = thrashing)
+        # At OOM: High and increasing pause times
+        canonicalSignal: GC_PAUSE_TIME_MS
+        tier: 3
+        type: long
+        transform: extract_latest
+        confidence: 0.95
+        example: 158
+        description: "Major GC pause duration (ms)"
+
+      # Mapping 13: Waiting threads
+      - id: map_waiting_threads
+        sourceField: "items[0].metrics.threads.waiting.SUM.60000[0][1]"
+        # Example: "items[0].metrics.threads.waiting.SUM.60000[0][1]" = 3
+        # At OOM: High thread count waiting (blocked on memory)
+        canonicalSignal: WAITING_THREADS
+        tier: 3
+        type: integer
+        transform: extract_latest
+        confidence: 0.95
+        example: 3
+        description: "Threads waiting (memory contention)"
+
+transformLibrary:
+  identity:
+    description: "Return value as-is"
+
+  extract_latest:
+    description: "Extract the most recent [timestamp, value] pair value"
+
+  extract_number:
+    description: "Parse first numeric value from string"
+
+  calculate_ratio:
+    description: "Divide latest memory.used by heap.max"
+
+  detect_trend:
+    description: "Analyze memory points: INCREASING, STABLE, or DECREASING"
+
+  parse_jvm_args:
+    description: "Extract heap config from JVM arguments"
+
+compatibilityMatrix:
+  oom-killed:
+    required:
+      - TERMINATION_REASON          # 98%
+      - EVENT_TITLE                 # 95%
+      - EXIT_CODE                   # 95%
+
+    tier2_supporting:
+      - HEAP_MAX_BYTES              # 99%
+      - HEAP_USAGE_BYTES            # 95%
+      - HEAP_USAGE_RATIO            # 95%
+      - MEMORY_UTILIZATION_TREND    # 90%
+      - METASPACE_USED_BYTES        # 95%
+
+    tier3_supporting:
+      - JVM_GC_ALGORITHM            # 99%
+      - JVM_ARGS                    # 98%
+      - GC_PAUSE_TIME_MS            # 95%
+      - WAITING_THREADS             # 95%
+      - JVM_VERSION                 # 99%
+
+    status: "READY"
+    confidence: 0.98
+    description: "OOM diagnosis with 13 signals from Instana"
+
+caching:
+  enabled: true
+  ttl_seconds: 300
+
+errorHandling:
+  strategy: "graceful_degradation"
+  behavior: "Missing Instana signals don't block RCA"
