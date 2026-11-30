@@ -389,16 +389,6 @@ public final class DiagnosticContext {
             appendSection(sb, ContextConstants.SECTION_QUARKUS_RAW_METRICS, quarkusRawMetrics);
         }
 
-        // Async Profiler context — only append if data is present
-        if (hasAsyncProfilerContext()) {
-            appendSection(sb, ContextConstants.SECTION_ASYNC_PROFILER_POD_LIST,    asyncProfilerPodList);
-            appendSection(sb, ContextConstants.SECTION_ASYNC_PROFILER_JVM_STATUS,  asyncProfilerJvmStatus);
-            appendSection(sb, ContextConstants.SECTION_ASYNC_PROFILER_JVM_STATS,   asyncProfilerJvmStatistics);
-            appendSection(sb, ContextConstants.SECTION_ASYNC_PROFILER_RECORDING,   asyncProfilerRecording);
-            appendSection(sb, ContextConstants.SECTION_ASYNC_PROFILER_REPORT,      asyncProfilerReport);
-            appendSection(sb, ContextConstants.SECTION_ASYNC_PROFILER_JFR_SUMMARY, asyncProfilerJfrSummary);
-            appendSection(sb, ContextConstants.SECTION_ASYNC_PROFILER_FLAME_GRAPH, asyncProfilerFlameGraph);
-        }
     }
 
     private void appendVmSections(StringBuilder sb) {

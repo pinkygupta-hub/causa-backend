@@ -136,6 +136,7 @@ causa:
     cooldown-cleanup-interval: ${CAUSA_ALERT_COOLDOWN_CLEANUP_INTERVAL:5m}
 
   mcp:
+    config-file: ${CAUSA_MCP_CONFIG_FILE:sources/instana-mcp.yml}
     kubernetes:
       endpoint: ${CAUSA_MCP_K8S_ENDPOINT:http://kubernetes-mcp-server:8080}
       health-path: ${CAUSA_MCP_K8S_HEALTH_PATH:/healthz}
