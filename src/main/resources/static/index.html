@@ -553,14 +553,40 @@ compatibilityMatrix:
                             <div style="font-size: 0.85em; color: #999;">Sample: ${field.sample}</div>
                             <select id="signal-${idx}" onchange="updateMapping()" style="margin-top: 10px; width: 100%;">
                                 <option value="">-- Select canonical signal --</option>
-                                <option value="terminationReason">terminationReason (pod termination reason)</option>
-                                <option value="exitCode">exitCode (process exit code)</option>
-                                <option value="heapMaxBytes">heapMaxBytes (JVM heap limit)</option>
-                                <option value="memoryUtilizationTrend">memoryUtilizationTrend (INCREASING/STABLE)</option>
-                                <option value="heapUsageRatio">heapUsageRatio (memory.used / memory.max)</option>
-                                <option value="serviceErrorRate">serviceErrorRate (% errors)</option>
-                                <option value="serviceLatencyMs">serviceLatencyMs (latency)</option>
-                                <option value="releaseName">releaseName (deployment)</option>
+                                <optgroup label="TIER 1: CRITICAL (Required)">
+                                    <option value="terminationReason">terminationReason (98% - Pod killed reason)</option>
+                                    <option value="eventTitle">eventTitle (95% - Event summary)</option>
+                                    <option value="exitCode">exitCode (95% - Exit code 137=OOM)</option>
+                                </optgroup>
+                                <optgroup label="TIER 2: ESSENTIAL (Recommended)">
+                                    <option value="heapMaxBytes">heapMaxBytes (99% - JVM heap limit)</option>
+                                    <option value="heapUsageBytes">heapUsageBytes (95% - Current heap usage)</option>
+                                    <option value="heapUsageRatio">heapUsageRatio (95% - Heap percentage)</option>
+                                    <option value="memoryUtilizationTrend">memoryUtilizationTrend (90% - INCREASING/STABLE)</option>
+                                    <option value="metaspaceUsedBytes">metaspaceUsedBytes (95% - Non-heap memory)</option>
+                                </optgroup>
+                                <optgroup label="TIER 3: SUPPORTING (Optional)">
+                                    <option value="jvmGcAlgorithm">jvmGcAlgorithm (99% - GC type)</option>
+                                    <option value="jvmArgs">jvmArgs (98% - JVM configuration)</option>
+                                    <option value="gcPauseTimeMs">gcPauseTimeMs (95% - GC pause duration)</option>
+                                    <option value="waitingThreads">waitingThreads (95% - Thread contention)</option>
+                                    <option value="jvmVersion">jvmVersion (99% - Java version)</option>
+                                </optgroup>
+                                <optgroup label="TIER 4: ENRICHMENT (Context)">
+                                    <option value="podName">podName (99% - Pod identifier)</option>
+                                    <option value="eventTimestamp">eventTimestamp (99% - Event time)</option>
+                                    <option value="errorDetail">errorDetail (95% - Error description)</option>
+                                    <option value="eventSeverity">eventSeverity (99% - Severity level)</option>
+                                    <option value="snapshotId">snapshotId (99% - JVM snapshot ID)</option>
+                                    <option value="pluginType">pluginType (99% - Plugin type)</option>
+                                    <option value="jvmVendor">jvmVendor (99% - JVM vendor)</option>
+                                    <option value="jvmBuild">jvmBuild (99% - Build/release string)</option>
+                                </optgroup>
+                                <optgroup label="OTHER">
+                                    <option value="serviceErrorRate">serviceErrorRate (% errors)</option>
+                                    <option value="serviceLatencyMs">serviceLatencyMs (latency)</option>
+                                    <option value="releaseName">releaseName (deployment)</option>
+                                </optgroup>
                             </select>
                         </div>
                     `).join('')}
