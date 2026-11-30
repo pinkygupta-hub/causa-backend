@@ -3,7 +3,9 @@
 # GitHub Issue #228: Integrate Instana MCP With Causa
 # GitHub PR #229: Add Instana MCP diagnostic skill
 #
-# CANONICAL SIGNALS: 21 total (3 critical + 5 essential + 5 supporting + 8 enrichment)
+# CANONICAL SIGNALS: 13 total for OOM diagnosis
+# (3 critical + 5 essential + 5 supporting)
+# NOTE: Tier 4 enrichment removed - not needed for RuleEngine diagnosis
 
 source: instana-mcp
 version: "1.0"
@@ -47,21 +49,6 @@ tier3_supporting:
   - JVM_VERSION           # Java version running
 
 # ============================================================================
-# TIER 4: ENRICHMENT (Diagnosis Context)
-# ============================================================================
-# These signals provide timeline, identity, and descriptive context
-
-tier4_enrichment:
-  - POD_NAME              # Kubernetes pod name/label
-  - EVENT_TIMESTAMP       # When event occurred
-  - ERROR_DETAIL          # Detailed error description
-  - EVENT_SEVERITY        # Event severity level
-  - SNAPSHOT_ID           # JVM snapshot reference ID
-  - PLUGIN_TYPE           # Infrastructure plugin type
-  - JVM_VENDOR            # JVM vendor (Oracle, Red Hat, etc.)
-  - JVMCP_BUILD           # JVM build/release string
-
-# ============================================================================
 # INSTANA MCP TOOLS CONFIGURATION
 # ============================================================================
 
@@ -99,45 +86,8 @@ mcpTools:
         example: "OOMKilled"
         description: "Event summary (corroborates reason)"
 
-      # TIER 4: Enrichment
-      - id: k8s_error_detail
-        sourceField: "results.events[].detail"
-        canonicalSignal: ERROR_DETAIL
-        tier: 4
-        type: string
-        transform: identity
-        confidence: 0.95
-        description: "Detailed error description"
-
-      - id: k8s_pod_name
-        sourceField: "results.events[].entityLabel"
-        canonicalSignal: POD_NAME
-        tier: 4
-        type: string
-        transform: identity
-        confidence: 0.99
-        example: "application-workloads/quarkus-perf-6b5c4d7745-s9fpq"
-        description: "Kubernetes pod name"
-
-      - id: k8s_event_timestamp
-        sourceField: "results.events[].start"
-        canonicalSignal: EVENT_TIMESTAMP
-        tier: 4
-        type: long
-        transform: identity
-        confidence: 0.99
-        example: 1793214622000
-        description: "When event occurred (epoch ms)"
-
-      - id: k8s_event_severity
-        sourceField: "results.events[].severity"
-        canonicalSignal: EVENT_SEVERITY
-        tier: 4
-        type: integer
-        transform: identity
-        confidence: 0.99
-        example: -2
-        description: "Event severity level"
+      # NOTE: Tier 4 enrichment signals removed (pod_name, timestamp, severity, etc)
+      # These are not needed for RuleEngine diagnosis
 
   # ========================================================================
   # Tool 2: JVM Runtime Snapshot (heap config, GC algorithm, JVM info)
@@ -183,36 +133,8 @@ mcpTools:
         example: ["-XX:+ExitOnOutOfMemoryError", "-XX:+UseParallelGC", "-XX:MaxRAMPercentage=80.0"]
         description: "JVM startup arguments (heap config, error handling)"
 
-      # TIER 4: Enrichment
-      - id: jvm_version
-        sourceField: "data.jvm.version"
-        canonicalSignal: JVM_VERSION
-        tier: 4
-        type: string
-        transform: identity
-        confidence: 0.99
-        example: "21.0.12.1"
-        description: "Java version"
-
-      - id: jvm_vendor
-        sourceField: "data.jvm.vendor"
-        canonicalSignal: JVM_VENDOR
-        tier: 4
-        type: string
-        transform: identity
-        confidence: 0.99
-        example: "Red Hat, Inc."
-        description: "JVM vendor"
-
-      - id: jvm_build
-        sourceField: "data.jvm.build"
-        canonicalSignal: JVM_BUILD
-        tier: 4
-        type: string
-        transform: identity
-        confidence: 0.99
-        example: "21.0.12.1+1-LTS"
-        description: "JVM build/release string"
+      # NOTE: Tier 4 enrichment removed (jvm_version, vendor, build, etc)
+      # These are not needed for RuleEngine diagnosis
 
   # ========================================================================
   # Tool 3: Time-Series Metrics (memory growth, GC trends, threads)
@@ -290,26 +212,8 @@ mcpTools:
         example: 3
         description: "Number of threads waiting (memory contention indicator)"
 
-      # TIER 4: Enrichment
-      - id: snapshot_id
-        sourceField: "items[].snapshotId"
-        canonicalSignal: SNAPSHOT_ID
-        tier: 4
-        type: string
-        transform: identity
-        confidence: 0.99
-        example: "6vReQl0cSiY7cp6pjpq6AKvG2tQ"
-        description: "JVM snapshot reference ID"
-
-      - id: plugin_type
-        sourceField: "items[].plugin"
-        canonicalSignal: PLUGIN_TYPE
-        tier: 4
-        type: string
-        transform: identity
-        confidence: 0.99
-        example: "jvmRuntimePlatform"
-        description: "Infrastructure plugin type"
+      # NOTE: Tier 4 enrichment removed (snapshot_id, plugin_type, etc)
+      # These are not needed for RuleEngine diagnosis
 
 transformLibrary:
   identity:
@@ -358,16 +262,9 @@ compatibilityMatrix:
       - WAITING_THREADS           # 95% - Shows thread contention
       - JVM_VERSION               # 99% - Java version
 
-    # Tier 4: Enrichment (Context for diagnosis)
-    tier4_enrichment:
-      - POD_NAME                  # 99% - Identify what crashed
-      - EVENT_TIMESTAMP           # 99% - When it happened
-      - ERROR_DETAIL              # 95% - Detailed description
-      - EVENT_SEVERITY            # 99% - Severity level
-      - SNAPSHOT_ID               # 99% - Snapshot reference
-      - PLUGIN_TYPE               # 99% - Plugin info
-      - JVM_VENDOR                # 99% - JVM vendor
-      - JVM_BUILD                 # 99% - Build info
+    # NOTE: Tier 4 (enrichment) removed
+    # Not needed for RuleEngine diagnosis
+    # Can add later for operational dashboards/alerts if needed
 
     status: "READY"
     confidence: 0.98
