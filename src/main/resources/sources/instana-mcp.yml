@@ -2,6 +2,8 @@
 # Integrates with Instana Model Context Protocol server for Kubernetes and JVM RCA
 # GitHub Issue #228: Integrate Instana MCP With Causa
 # GitHub PR #229: Add Instana MCP diagnostic skill
+#
+# CANONICAL SIGNALS: 21 total (3 critical + 5 essential + 5 supporting + 8 enrichment)
 
 source: instana-mcp
 version: "1.0"
@@ -10,9 +12,63 @@ description: "Instana MCP integration for K8s and JVM root cause analysis"
 supportedRules:
   - oom-killed       # K8s events + JVM memory metrics - PRIMARY FOR POC
 
-# Instana MCP Tools Configuration
+# ============================================================================
+# TIER 1: CRITICAL SIGNALS (Required for ✅ READY)
+# ============================================================================
+# These signals directly prove OOM termination
+
+tier1_critical:
+  - TERMINATION_REASON    # Pod killed reason (OOMKilled)
+  - EVENT_TITLE           # Event summary title (corroboration)
+  - EXIT_CODE             # Exit code (137 = OOM)
+
+# ============================================================================
+# TIER 2: ESSENTIAL CONTEXT (Enhance Confidence)
+# ============================================================================
+# These signals show heap pressure and memory exhaustion
+
+tier2_essential:
+  - HEAP_MAX_BYTES        # JVM heap limit (what it's constrained to)
+  - HEAP_USAGE_BYTES      # Current heap usage (latest data point)
+  - HEAP_USAGE_RATIO      # Heap usage percentage (0.0-1.0)
+  - MEMORY_UTILIZATION_TREND  # Memory growth pattern (INCREASING/STABLE)
+  - METASPACE_USED_BYTES  # Non-heap memory (secondary pressure)
+
+# ============================================================================
+# TIER 3: SUPPORTING EVIDENCE (Understand Root Cause)
+# ============================================================================
+# These signals explain why OOM happened and JVM configuration
+
+tier3_supporting:
+  - JVM_GC_ALGORITHM      # Garbage collector type (G1GC, ParallelGC)
+  - JVM_ARGS              # JVM startup flags (heap config, error handling)
+  - GC_PAUSE_TIME_MS      # Major GC pause duration
+  - WAITING_THREADS       # Threads waiting (memory contention indicator)
+  - JVM_VERSION           # Java version running
+
+# ============================================================================
+# TIER 4: ENRICHMENT (Diagnosis Context)
+# ============================================================================
+# These signals provide timeline, identity, and descriptive context
+
+tier4_enrichment:
+  - POD_NAME              # Kubernetes pod name/label
+  - EVENT_TIMESTAMP       # When event occurred
+  - ERROR_DETAIL          # Detailed error description
+  - EVENT_SEVERITY        # Event severity level
+  - SNAPSHOT_ID           # JVM snapshot reference ID
+  - PLUGIN_TYPE           # Infrastructure plugin type
+  - JVM_VENDOR            # JVM vendor (Oracle, Red Hat, etc.)
+  - JVMCP_BUILD           # JVM build/release string
+
+# ============================================================================
+# INSTANA MCP TOOLS CONFIGURATION
+# ============================================================================
+
 mcpTools:
+  # ========================================================================
   # Tool 1: Kubernetes Events (OOMKilled, pod failures)
+  # ========================================================================
   - toolName: manage_events
     operation: get_kubernetes_info_events
     priority: "high"
@@ -22,22 +78,70 @@ mcpTools:
       max_events: 10
 
     mappings:
+      # TIER 1: Critical
       - id: k8s_termination_reason
         sourceField: "results.events[].problem"
         canonicalSignal: TERMINATION_REASON
+        tier: 1
         type: string
         transform: identity
         confidence: 0.98
         example: "OOMKilled"
+        description: "Direct cause of pod termination"
 
-      - id: k8s_error_detail
-        sourceField: "results.events[].detail"
-        canonicalSignal: ERROR_DETAIL
+      - id: k8s_event_title
+        sourceField: "results.events[].title"
+        canonicalSignal: EVENT_TITLE
+        tier: 1
         type: string
         transform: identity
         confidence: 0.95
+        example: "OOMKilled"
+        description: "Event summary (corroborates reason)"
 
-  # Tool 2: JVM Runtime Snapshot (heap config, GC algorithm)
+      # TIER 4: Enrichment
+      - id: k8s_error_detail
+        sourceField: "results.events[].detail"
+        canonicalSignal: ERROR_DETAIL
+        tier: 4
+        type: string
+        transform: identity
+        confidence: 0.95
+        description: "Detailed error description"
+
+      - id: k8s_pod_name
+        sourceField: "results.events[].entityLabel"
+        canonicalSignal: POD_NAME
+        tier: 4
+        type: string
+        transform: identity
+        confidence: 0.99
+        example: "application-workloads/quarkus-perf-6b5c4d7745-s9fpq"
+        description: "Kubernetes pod name"
+
+      - id: k8s_event_timestamp
+        sourceField: "results.events[].start"
+        canonicalSignal: EVENT_TIMESTAMP
+        tier: 4
+        type: long
+        transform: identity
+        confidence: 0.99
+        example: 1793214622000
+        description: "When event occurred (epoch ms)"
+
+      - id: k8s_event_severity
+        sourceField: "results.events[].severity"
+        canonicalSignal: EVENT_SEVERITY
+        tier: 4
+        type: integer
+        transform: identity
+        confidence: 0.99
+        example: -2
+        description: "Event severity level"
+
+  # ========================================================================
+  # Tool 2: JVM Runtime Snapshot (heap config, GC algorithm, JVM info)
+  # ========================================================================
   - toolName: manage_infrastructure
     operation: get_snapshot
     priority: "high"
@@ -47,28 +151,72 @@ mcpTools:
       query: "{pod_name}"
 
     mappings:
+      # TIER 2: Essential
       - id: jvm_max_heap
         sourceField: "data.memory.max"
         canonicalSignal: HEAP_MAX_BYTES
-        type: integer
+        tier: 2
+        type: long
         transform: identity
         confidence: 0.99
+        example: 1528823808
+        description: "JVM heap limit in bytes"
+
+      # TIER 3: Supporting
+      - id: jvm_gc_collectors
+        sourceField: "data.jvm.collectors[]"
+        canonicalSignal: JVM_GC_ALGORITHM
+        tier: 3
+        type: array
+        transform: identity
+        confidence: 0.99
+        example: ["PS MarkSweep", "PS Scavenge"]
+        description: "GC algorithm configured"
 
       - id: jvm_args
         sourceField: "data.jvm.args[]"
         canonicalSignal: JVM_ARGS
+        tier: 3
         type: array
         transform: "parse_jvm_args"
         confidence: 0.98
+        example: ["-XX:+ExitOnOutOfMemoryError", "-XX:+UseParallelGC", "-XX:MaxRAMPercentage=80.0"]
+        description: "JVM startup arguments (heap config, error handling)"
 
-      - id: jvm_gc_collectors
-        sourceField: "data.jvm.collectors[]"
-        canonicalSignal: JVM_GC_ALGORITHM
-        type: array
+      # TIER 4: Enrichment
+      - id: jvm_version
+        sourceField: "data.jvm.version"
+        canonicalSignal: JVM_VERSION
+        tier: 4
+        type: string
         transform: identity
         confidence: 0.99
+        example: "21.0.12.1"
+        description: "Java version"
 
+      - id: jvm_vendor
+        sourceField: "data.jvm.vendor"
+        canonicalSignal: JVM_VENDOR
+        tier: 4
+        type: string
+        transform: identity
+        confidence: 0.99
+        example: "Red Hat, Inc."
+        description: "JVM vendor"
+
+      - id: jvm_build
+        sourceField: "data.jvm.build"
+        canonicalSignal: JVM_BUILD
+        tier: 4
+        type: string
+        transform: identity
+        confidence: 0.99
+        example: "21.0.12.1+1-LTS"
+        description: "JVM build/release string"
+
+  # ========================================================================
   # Tool 3: Time-Series Metrics (memory growth, GC trends, threads)
+  # ========================================================================
   - toolName: manage_infrastructure
     operation: get_entities
     priority: "high"
@@ -80,74 +228,88 @@ mcpTools:
       aggregation: "MAX"
 
     mappings:
-      - id: memory_used_trend
-        sourceField: "metrics.memory.used.MAX.60000[]"
-        canonicalSignal: MEMORY_USED_BYTES
-        type: array
+      # TIER 2: Essential
+      - id: memory_used_bytes
+        sourceField: "items[].metrics.memory.used.MAX.60000[].[]"
+        canonicalSignal: HEAP_USAGE_BYTES
+        tier: 2
+        type: long
         transform: "extract_latest"
-        confidence: 0.99
+        confidence: 0.95
+        example: 33716408
+        description: "Current heap usage (latest data point)"
+
+      - id: heap_usage_ratio
+        sourceField: "items[].metrics.memory.used.MAX.60000[]"
+        canonicalSignal: HEAP_USAGE_RATIO
+        tier: 2
+        type: double
+        transform: "calculate_ratio"
+        confidence: 0.95
+        example: 0.022
+        description: "Heap usage percentage (0.0-1.0)"
 
       - id: memory_utilization_trend
-        sourceField: "metrics.memory.used.MAX.60000[]"
+        sourceField: "items[].metrics.memory.used.MAX.60000[]"
         canonicalSignal: MEMORY_UTILIZATION_TREND
+        tier: 2
         type: string
         transform: "detect_trend"
         confidence: 0.90
-        description: "INCREASING if memory grows; STABLE if flat"
+        example: "INCREASING"
+        description: "Memory growth pattern (INCREASING/STABLE/DECREASING)"
 
-      - id: gc_pause_time
-        sourceField: "metrics.gc.major.time.MAX.60000[]"
-        canonicalSignal: GC_PAUSE_TIME_MAX
-        type: array
+      # TIER 3: Supporting
+      - id: metaspace_used_bytes
+        sourceField: "items[].metrics.pools.Metaspace.MAX.60000[]"
+        canonicalSignal: METASPACE_USED_BYTES
+        tier: 3
+        type: long
         transform: "extract_latest"
         confidence: 0.95
+        example: 54741312
+        description: "Metaspace (non-heap memory) usage"
 
-  # Tool 4: Service Golden Signals (throughput, latency, errors)
-  - toolName: manage_applications
-    operation: get_grouped_calls_metrics
-    priority: "high"
-    description: "Fetch service-level throughput, error rate, latency"
-    params:
-      group: "service.name"
-      metrics: ["calls", "errors", "latency"]
-
-    mappings:
-      - id: service_error_rate
-        sourceField: "metrics_summary.error_rate"
-        canonicalSignal: SERVICE_ERROR_RATE
-        type: double
-        transform: "parse_percentage"
-        confidence: 0.98
-
-      - id: service_latency_ms
-        sourceField: "metrics_summary.latency_ms"
-        canonicalSignal: SERVICE_LATENCY_MS
-        type: string
-        transform: identity
-        confidence: 0.98
-
-  # Tool 5: Release Markers (deployment correlation)
-  - toolName: manage_releases
-    operation: get_all_releases
-    priority: "high"
-    description: "Fetch recent deployments to correlate with incidents"
-    params:
-      name_filter: "{service_name}"
-
-    mappings:
-      - id: release_name
-        sourceField: "releases[].name"
-        canonicalSignal: RELEASE_NAME
-        type: string
-        transform: identity
-        confidence: 0.99
-
-      - id: release_timestamp
-        sourceField: "releases[].start"
-        canonicalSignal: RELEASE_TIMESTAMP
+      - id: gc_pause_time_ms
+        sourceField: "items[].metrics.gc.major.time.MAX.60000[]"
+        canonicalSignal: GC_PAUSE_TIME_MS
+        tier: 3
         type: long
-        transform: "timestamp_to_iso8601"
+        transform: "extract_latest"
+        confidence: 0.95
+        example: 125
+        description: "Major GC pause duration in milliseconds"
+
+      - id: waiting_threads
+        sourceField: "items[].metrics.threads.waiting.SUM.60000[]"
+        canonicalSignal: WAITING_THREADS
+        tier: 3
+        type: integer
+        transform: "extract_latest"
+        confidence: 0.95
+        example: 3
+        description: "Number of threads waiting (memory contention indicator)"
+
+      # TIER 4: Enrichment
+      - id: snapshot_id
+        sourceField: "items[].snapshotId"
+        canonicalSignal: SNAPSHOT_ID
+        tier: 4
+        type: string
+        transform: identity
         confidence: 0.99
+        example: "6vReQl0cSiY7cp6pjpq6AKvG2tQ"
+        description: "JVM snapshot reference ID"
+
+      - id: plugin_type
+        sourceField: "items[].plugin"
+        canonicalSignal: PLUGIN_TYPE
+        tier: 4
+        type: string
+        transform: identity
+        confidence: 0.99
+        example: "jvmRuntimePlatform"
+        description: "Infrastructure plugin type"
 
 transformLibrary:
   identity:
@@ -156,32 +318,85 @@ transformLibrary:
   parse_jvm_args:
     description: "Extract heap limits from JVM arguments"
 
+  calculate_ratio:
+    description: "Divide heap_used by heap_max to get usage ratio"
+
   detect_trend:
-    description: "Detect if memory is INCREASING, STABLE, or DECREASING"
+    description: "Detect if memory is INCREASING, STABLE, or DECREASING from time-series"
 
   extract_latest:
-    description: "Extract the most recent value from time-series"
-
-  parse_percentage:
-    description: "Convert percentage string to decimal"
+    description: "Extract the most recent value from time-series [timestamp, value] pair"
 
   timestamp_to_iso8601:
     description: "Convert Unix timestamp (ms) to ISO8601 format"
 
+# ============================================================================
+# OOM RULE VALIDATION MATRIX
+# ============================================================================
+
 compatibilityMatrix:
-  # POC Primary Rule: OOM Detection
   oom-killed:
+    # Tier 1: Critical (All required for ✅ READY)
     required:
-      - TERMINATION_REASON    # From K8s events (OOMKilled, etc.)
-      - EXIT_CODE             # From container status (137 = OOM)
-    supporting:
-      - HEAP_USAGE_RATIO      # From JVM metrics (latest memory / max)
-      - MEMORY_UTILIZATION_TREND  # From JVM metrics (trend analysis)
-      - HEAP_MAX_BYTES        # From JVM snapshot (heap limit)
-      - JVM_ARGS              # From JVM snapshot (GC config, error handling)
+      - TERMINATION_REASON        # 98% - Direct proof from K8s
+      - EVENT_TITLE               # 95% - Event summary confirmation
+      - EXIT_CODE                 # 95% - Exit code 137 = OOM
+
+    # Tier 2: Essential (Show heap pressure)
+    tier2_supporting:
+      - HEAP_MAX_BYTES            # 99% - Shows heap limit
+      - HEAP_USAGE_BYTES          # 95% - Shows current usage
+      - HEAP_USAGE_RATIO          # 95% - Shows percentage
+      - MEMORY_UTILIZATION_TREND  # 90% - Shows growth pattern
+      - METASPACE_USED_BYTES      # 95% - Secondary memory pressure
+
+    # Tier 3: Supporting (Explain root cause)
+    tier3_supporting:
+      - JVM_GC_ALGORITHM          # 99% - Shows GC type
+      - JVM_ARGS                  # 98% - Shows JVM config
+      - GC_PAUSE_TIME_MS          # 95% - Shows GC activity
+      - WAITING_THREADS           # 95% - Shows thread contention
+      - JVM_VERSION               # 99% - Java version
+
+    # Tier 4: Enrichment (Context for diagnosis)
+    tier4_enrichment:
+      - POD_NAME                  # 99% - Identify what crashed
+      - EVENT_TIMESTAMP           # 99% - When it happened
+      - ERROR_DETAIL              # 95% - Detailed description
+      - EVENT_SEVERITY            # 99% - Severity level
+      - SNAPSHOT_ID               # 99% - Snapshot reference
+      - PLUGIN_TYPE               # 99% - Plugin info
+      - JVM_VENDOR                # 99% - JVM vendor
+      - JVM_BUILD                 # 99% - Build info
+
     status: "READY"
     confidence: 0.98
-    description: "Detects OOMKilled termination via K8s events + validates heap pressure from JVM metrics"
+    readiness: "PRODUCTION"
+
+    description: |
+      OOM_KILLED Rule detects out-of-memory pod terminations.
+
+      CRITICAL (Tier 1): All 3 signals must be present for diagnosis
+        - Pod terminated with reason "OOMKilled"
+        - Event title confirms OOM
+        - Exit code 137 (standard OOM kill signal)
+
+      ESSENTIAL (Tier 2): Show heap exhaustion evidence
+        - Heap near maximum capacity
+        - Memory growing until OOM
+        - Non-heap (Metaspace) also high
+
+      SUPPORTING (Tier 3): Explain configuration and GC activity
+        - GC algorithm configured on JVM
+        - Heap size settings in JVM args
+        - GC pause times increasing
+        - Thread contention from memory pressure
+
+      ENRICHMENT (Tier 4): Full context for diagnosis
+        - Which pod crashed
+        - When the event occurred
+        - JVM version and vendor details
+        - Detailed error descriptions
 
 caching:
   enabled: true
