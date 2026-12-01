@@ -1,0 +1,75 @@
+{
+  "results": {
+    "events": [
+      {
+        "eventId": "bJiw3_jjplc3k25h2BtRXg",
+        "type": "change",
+        "problem": "OOMKilled",
+        "title": "OOMKilled",
+        "detail": "Pod killed due to out-of-memory condition",
+        "severity": -2,
+        "start": 1735267200000,
+        "end": 1735267380000
+      }
+    ]
+  },
+  "data": {
+    "name": "/deployments/quarkus-run.jar",
+    "pid": 7350,
+    "jvm": {
+      "name": "OpenJDK 64-Bit Server VM",
+      "version": "21.0.12.1",
+      "vendor": "Red Hat, Inc.",
+      "build": "21.0.12.1+1-LTS",
+      "collectors": ["PS MarkSweep", "PS Scavenge"],
+      "args": [
+        "-Djava.util.logging.manager=org.jboss.logmanager.LogManager",
+        "-Dquarkus.http.host=0.0.0.0",
+        "-XX:+ExitOnOutOfMemoryError",
+        "-XX:+UseParallelGC",
+        "-XX:AdaptiveSizePolicyWeight=90",
+        "-XX:GCTimeRatio=4",
+        "-XX:MaxHeapFreeRatio=20",
+        "-XX:MaxRAMPercentage=80.0",
+        "-XX:MinHeapFreeRatio=10"
+      ]
+    },
+    "memory": {
+      "max": 1528823808,
+      "initial": 51380224
+    }
+  },
+  "items": [
+    {
+      "snapshotId": "6vReQl0cSiY7cp6pjpq6AKvG2tQ",
+      "label": "/deployments/quarkus-run.jar",
+      "plugin": "jvmRuntimePlatform",
+      "metrics": {
+        "memory.used.MAX.60000": [
+          [1735267200000, 10485760],
+          [1735267260000, 104857600],
+          [1735267320000, 209715200],
+          [1735267380000, 1476395008]
+        ],
+        "pools.Metaspace.MAX.60000": [
+          [1735267200000, 20971520],
+          [1735267260000, 30146560],
+          [1735267320000, 44040192],
+          [1735267380000, 54741312]
+        ],
+        "gc.major.time.MAX.60000": [
+          [1735267200000, 125],
+          [1735267260000, 142],
+          [1735267320000, 175],
+          [1735267380000, 250]
+        ],
+        "threads.waiting.SUM.60000": [
+          [1735267200000, 1],
+          [1735267260000, 2],
+          [1735267320000, 3],
+          [1735267380000, 5]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zero-Code Source Onboarding</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    background: #0d1117;
+    color: #e5e7eb;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── slide container ── */
+  .deck { width: 100%; max-width: 980px; padding: 0 2rem; }
+  .slide { display: none; }
+  .slide.active { display: block; animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── nav ── */
+  .nav {
+    display: flex; align-items: center; justify-content: center; gap: 1.2rem;
+    margin-top: 1.8rem;
+  }
+  .nav-btn {
+    background: #161b22; border: 1px solid #30363d;
+    color: #e5e7eb; border-radius: 8px;
+    padding: .45rem 1.4rem; font-size: .82rem; font-weight: 600;
+    cursor: pointer; transition: background .15s;
+  }
+  .nav-btn:hover { background: #30363d; }
+  .nav-btn:disabled { opacity: .28; cursor: default; }
+  .nav-dots { display: flex; gap: .55rem; align-items: center; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #30363d; cursor: pointer; transition: background .2s;
+  }
+  .dot.on { background: #3b82d4; width: 20px; border-radius: 4px; }
+
+  /* ── shared ── */
+  .eyebrow { font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #3b82d4; margin-bottom: .55rem; }
+  .slide-title { font-size: 2.3rem; font-weight: 800; line-height: 1.15; margin-bottom: .65rem; }
+  .slide-title span { color: #3b82d4; }
+  .slide-sub { font-size: .9rem; color: #9ca3af; line-height: 1.65; }
+  .hl { color: #fff; font-weight: 700; }
+
+  /* ══════════════════════════════════
+     SLIDE 1 — TITLE
+  ══════════════════════════════════ */
+  .s1-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; min-height: 400px; }
+  .s1-pills { display: flex; flex-direction: column; gap: .65rem; }
+  .s1-pill {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 10px; padding: .7rem 1rem;
+    display: flex; align-items: flex-start; gap: .75rem;
+  }
+  .s1-pill-icon { font-size: 1.1rem; margin-top: .05rem; }
+  .s1-pill strong { color: #e5e7eb; font-size: .82rem; display: block; }
+  .s1-pill span { color: #9ca3af; font-size: .78rem; }
+
+  /* ══════════════════════════════════
+     SLIDE 2 — PROBLEM
+  ══════════════════════════════════ */
+  .s2-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.3rem 0 1rem; }
+  .s2-card {
+    background: #161b22; border: 1px solid #fca5a533;
+    border-radius: 10px; padding: 1.2rem 1.3rem;
+  }
+  .s2-card-icon { font-size: 1.5rem; margin-bottom: .5rem; }
+  .s2-card h3 { font-size: .9rem; font-weight: 700; color: #fca5a5; margin-bottom: .4rem; }
+  .s2-card p { font-size: .78rem; color: #9ca3af; line-height: 1.65; }
+  .s2-question {
+    background: #1d4ed814; border: 1px solid #3b82d4;
+    border-radius: 8px; padding: .85rem 1.1rem;
+    font-size: .88rem; color: #60a5fa; font-weight: 600; line-height: 1.55;
+  }
+
+  /* ══════════════════════════════════
+     SLIDE 3 — CANONICAL SIGNAL
+  ══════════════════════════════════ */
+  .s3-desc { font-size: .88rem; color: #9ca3af; line-height: 1.65; margin: .4rem 0 1.2rem; max-width: 680px; }
+  .s3-flow {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr) 36px 1.4fr 36px 1fr;
+    align-items: center; gap: .5rem;
+    margin-bottom: 1.2rem;
+  }
+  .src-box {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 8px; padding: .65rem .8rem; text-align: center;
+  }
+  .src-box .src-name { font-size: .76rem; font-weight: 700; color: #e5e7eb; }
+  .src-box .src-path { font-family: ui-monospace, monospace; font-size: .62rem; color: #57606a; margin-top: .2rem; }
+  .flow-arr { text-align: center; color: #3b82d4; font-size: 1.3rem; font-weight: 700; }
+  .reg-box {
+    background: #1d4ed810; border: 1px solid #3b82d4;
+    border-radius: 8px; padding: .7rem .9rem; text-align: center;
+  }
+  .reg-box .reg-label { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #3b82d4; margin-bottom: .3rem; }
+  .reg-box .reg-name { font-family: ui-monospace, monospace; font-size: .78rem; font-weight: 700; color: #60a5fa; }
+  .rule-box {
+    background: #0d2b1a; border: 1px solid #22c55e55;
+    border-radius: 8px; padding: .7rem .9rem; text-align: center;
+  }
+  .rule-box .rule-label { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #22c55e; margin-bottom: .3rem; }
+  .rule-box .rule-val { font-size: .82rem; font-weight: 700; color: #22c55e; }
+  .s3-note {
+    background: #1d4ed810; border-left: 3px solid #3b82d4;
+    border-radius: 0 8px 8px 0; padding: .75rem 1.1rem;
+    font-size: .82rem; color: #93c5fd; line-height: 1.6;
+  }
+
+  /* ══════════════════════════════════
+     SLIDE 4b — YAML IS THE BRIDGE
+  ══════════════════════════════════ */
+  .s4b-desc { font-size: .88rem; color: #9ca3af; line-height: 1.65; margin: .4rem 0 1.2rem; max-width: 680px; }
+  .s4b-steps { display: flex; flex-direction: column; gap: 0; margin-bottom: 1.1rem; }
+  .s4b-step {
+    display: flex; align-items: flex-start; gap: 1.1rem;
+    padding: .8rem 0; border-bottom: 1px solid #21262d;
+  }
+  .s4b-step:last-child { border-bottom: none; }
+  .s4b-num {
+    min-width: 30px; height: 30px; border-radius: 50%;
+    background: #3b82d4; color: #fff;
+    font-size: .8rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: .1rem;
+  }
+  .s4b-body h4 { font-size: .88rem; font-weight: 700; color: #e5e7eb; margin-bottom: .2rem; }
+  .s4b-body p  { font-size: .78rem; color: #9ca3af; line-height: 1.65; }
+  .s4b-body code {
+    font-family: ui-monospace, monospace; font-size: .72rem;
+    background: #21262d; border: 1px solid #30363d;
+    border-radius: 4px; padding: 1px 5px; color: #60a5fa;
+  }
+  .s4b-yaml { background: #0d1117; border: 1px solid #30363d; border-radius: 10px; overflow: hidden; }
+  .s4b-yaml-label {
+    font-size: .65rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; color: #57606a;
+    background: #161b22; padding: .5rem 1rem; border-bottom: 1px solid #21262d;
+  }
+  .s4b-yaml-body { font-family: ui-monospace, "Courier New", monospace; font-size: .8rem; line-height: 1.9; padding: .9rem 1.3rem; }
+  .yc { color: #6e7681; }
+  .yk { color: #79c0ff; }
+  .yv { color: #a8ff78; }
+  .ys { color: #ff7b72; }
+  .yn { color: #f8c291; }
+  .yw { color: #e5e7eb; }
+
+  /* ══════════════════════════════════
+     SLIDE 4 — HOW IT WORKS
+  ══════════════════════════════════ */
+  .s4-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin: 1.3rem 0 1rem; }
+  .s4-step {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 10px; padding: 1.1rem 1rem 1.2rem;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
+  .s4-step-icon { font-size: 1.5rem; margin-bottom: .5rem; }
+  .s4-step-num {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: #3b82d4; color: #fff;
+    font-size: .8rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: .55rem;
+  }
+  .s4-step h4 { font-size: .82rem; font-weight: 700; color: #e5e7eb; margin-bottom: .3rem; }
+  .s4-step p { font-size: .73rem; color: #9ca3af; line-height: 1.6; }
+  .s4-result {
+    background: #0d2b1a; border: 1px solid #22c55e44;
+    border-radius: 8px; padding: .8rem 1.2rem;
+    font-size: .84rem; color: #6ee7b7; font-weight: 600; text-align: center;
+  }
+
+  /* ══════════════════════════════════
+     SLIDE 5 — BEFORE / AFTER
+  ══════════════════════════════════ */
+  .s5-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin: 1.3rem 0 1rem; }
+  .s5-before { background: #2d1313; border: 1px solid #fca5a533; border-radius: 10px; padding: 1.2rem 1.4rem; }
+  .s5-after  { background: #0d2b1a;  border: 1px solid #22c55e44; border-radius: 10px; padding: 1.2rem 1.4rem; }
+  .s5-col-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .9rem; }
+  .s5-before .s5-col-label { color: #fca5a5; }
+  .s5-after  .s5-col-label { color: #22c55e; }
+  .s5-row { display: flex; gap: .6rem; font-size: .8rem; margin-bottom: .5rem; align-items: flex-start; }
+  .s5-before .s5-row { color: #fca5a5; }
+  .s5-after  .s5-row { color: #6ee7b7; }
+  .s5-kpis {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 10px; padding: 1rem 1.5rem;
+    display: flex; align-items: center; justify-content: space-around; gap: 1rem;
+  }
+  .s5-kpi { text-align: center; }
+  .s5-kpi-val { font-size: 1.9rem; font-weight: 800; color: #22c55e; }
+  .s5-kpi-label { font-size: .7rem; color: #6ee7b7; margin-top: .1rem; }
+  .s5-sep { width: 1px; height: 44px; background: #30363d; }
+</style>
+</head>
+<body>
+
+<div class="deck">
+
+  <!-- ══════ SLIDE 1 — TITLE ══════ -->
+  <div class="slide active" id="s1">
+    <div class="s1-layout">
+      <div>
+        <div class="eyebrow">Causa RCA &nbsp;·&nbsp; POC Demo</div>
+        <div class="slide-title">Zero-Code<br><span>Source<br>Onboarding</span></div>
+        <p class="slide-sub">Connect any observability tool to Causa RCA —<br>without writing a single line of Java.</p>
+      </div>
+      <div class="s1-pills">
+        <div class="s1-pill">
+          <div class="s1-pill-icon">🎯</div>
+          <div><strong>Goal</strong><span>Configuration-driven source onboarding</span></div>
+        </div>
+        <div class="s1-pill">
+          <div class="s1-pill-icon">📡</div>
+          <div><strong>Source</strong><span>Instana — OOM incident</span></div>
+        </div>
+        <div class="s1-pill">
+          <div class="s1-pill-icon">⚙️</div>
+          <div><strong>Method</strong><span>Canonical Registry</span></div>
+        </div>
+        <div class="s1-pill">
+          <div class="s1-pill-icon">✅</div>
+          <div><strong>Result</strong><span>98% confidence OOMKilled — 0 lines of Java</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ SLIDE 2 — PROBLEM ══════ -->
+  <div class="slide" id="s2">
+    <div class="eyebrow">The Problem</div>
+    <div class="slide-title">Every new source<br><span>requires Java code</span></div>
+    <div class="s2-cards">
+      <div class="s2-card">
+        <div class="s2-card-icon">🔧</div>
+        <h3>Source-specific Java code</h3>
+        <p>Adding Instana or any other observability source today means writing, reviewing, and shipping Java code just to map a few fields — a full dev cycle for each tool.</p>
+      </div>
+      <div class="s2-card">
+        <div class="s2-card-icon">🐢</div>
+        <h3>Same data, different names</h3>
+        <p>Every tool exposes the same metric — heap used, container memory — at a different JSON path. Without a standard layer, every integration is bespoke and brittle.</p>
+      </div>
+    </div>
+    <div class="s2-question">
+      💡 &nbsp;Can we make source onboarding <span class="hl">configuration-driven</span> instead of <span class="hl">code-driven</span>?
+    </div>
+  </div>
+
+  <!-- ══════ SLIDE 3 — CANONICAL SIGNAL ══════ -->
+  <div class="slide" id="s3">
+    <div class="eyebrow">The Solution — Canonical Registry Method</div>
+    <div class="slide-title">One name.<br><span>Any source.</span></div>
+    <p class="s3-desc">A <span class="hl">canonical signal</span> is a standard, tool-agnostic name for a piece of diagnostic data. We solve this using the <span class="hl">Canonical Registry</span> — a central mapping from any source's native fields to these standard names. The Rule Engine only ever speaks canonical signals — it never knows which tool the data came from.</p>
+
+    <div class="s3-flow">
+      <div class="src-box">
+        <div class="src-name">Instana</div>
+        <div class="src-path">results.events[0].problem</div>
+      </div>
+      <div class="src-box">
+        <div class="src-name">Datadog</div>
+        <div class="src-path">event.attributes.reason</div>
+      </div>
+      <div class="src-box">
+        <div class="src-name">Prometheus</div>
+        <div class="src-path">kube_pod_container_<br>status_reason</div>
+      </div>
+
+      <div class="flow-arr">→</div>
+
+      <div class="reg-box">
+        <div class="reg-label">Canonical Registry</div>
+        <div class="reg-name">TERMINATION_REASON</div>
+      </div>
+
+      <div class="flow-arr">→</div>
+
+      <div class="rule-box">
+        <div class="rule-label">Rule Engine</div>
+        <div class="rule-val">OOMKilled ✓</div>
+      </div>
+    </div>
+
+    <div class="s3-note">
+      The Rule Engine sees <strong>TERMINATION_REASON = OOMKilled</strong>, <strong>EXIT_CODE = 137</strong>, <strong>HEAP_USAGE_RATIO = 0.96</strong> — not Instana JSON paths. The same rules work for every source, unchanged.
+    </div>
+  </div>
+
+  <!-- ══════ SLIDE 4 — YAML IS THE BRIDGE ══════ -->
+  <div class="slide" id="s4b">
+    <div class="eyebrow">How It Works</div>
+    <div class="slide-title">YAML is<br><span>the bridge</span></div>
+    <p class="s4b-desc">Instead of writing Java code to extract fields, you describe the mapping in a YAML file. The engine reads it, extracts the signals, runs the rules.</p>
+    <div class="s4b-steps">
+      <div class="s4b-step">
+        <div class="s4b-num">1</div>
+        <div class="s4b-body">
+          <h4>Tell it where to find the data</h4>
+          <p>Point to the field in the tool's JSON response — e.g. <code>results.events[0].problem</code></p>
+        </div>
+      </div>
+      <div class="s4b-step">
+        <div class="s4b-num">2</div>
+        <div class="s4b-body">
+          <h4>Tell it what it means</h4>
+          <p>Map it to a canonical signal — e.g. <code>TERMINATION_REASON</code> — and pick a transform if needed (<code>identity</code>, <code>calculate_ratio</code>, <code>detect_trend</code> …)</p>
+        </div>
+      </div>
+      <div class="s4b-step">
+        <div class="s4b-num">3</div>
+        <div class="s4b-body">
+          <h4>The engine does the rest</h4>
+          <p><code>GenericSignalExtractor</code> reads the YAML at runtime, extracts all signals, feeds them to the Rule Engine — no code change, no recompile, no redeploy.</p>
+        </div>
+      </div>
+    </div>
+    <div class="s4b-yaml">
+      <div class="s4b-yaml-label">Example mapping in YAML</div>
+      <div class="s4b-yaml-body">
+        <span class="yc"># instana-mcp.yml</span><br>
+        <span class="yk">- sourceField</span><span class="yw">: </span><span class="yv">"results.events[0].problem"</span><br>
+        &nbsp;&nbsp;<span class="yk">canonicalSignal</span><span class="yw">: </span><span class="ys">TERMINATION_REASON</span><br>
+        &nbsp;&nbsp;<span class="yk">transform</span><span class="yw">: </span><span class="yv">identity</span><br>
+        &nbsp;&nbsp;<span class="yk">confidence</span><span class="yw">: </span><span class="yn">0.98</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ SLIDE 5 — HOW IT WORKS (DEMO STEPS) ══════ -->
+  <div class="slide" id="s4">
+    <div class="eyebrow">How It Works</div>
+    <div class="slide-title">Upload → Map →<br><span>Validate → YAML</span></div>
+    <div class="s4-steps">
+      <div class="s4-step">
+        <div class="s4-step-icon">📂</div>
+        <div class="s4-step-num">1</div>
+        <h4>Upload JSON</h4>
+        <p>Paste a sample Instana response. The UI auto-detects all available fields and their JSON paths.</p>
+      </div>
+      <div class="s4-step">
+        <div class="s4-step-icon">🔗</div>
+        <div class="s4-step-num">2</div>
+        <h4>Map to Canonical Signals</h4>
+        <p>Map each source field to a canonical signal. Pick a transform. Set confidence. No Java written.</p>
+      </div>
+      <div class="s4-step">
+        <div class="s4-step-icon">✔️</div>
+        <div class="s4-step-num">3</div>
+        <h4>Validate</h4>
+        <p>System validates the mappings are correct and all required signals are present and covered.</p>
+      </div>
+      <div class="s4-step">
+        <div class="s4-step-icon">📄</div>
+        <div class="s4-step-num">4</div>
+        <h4>Generate YAML</h4>
+        <p>One click exports <code style="font-family:ui-monospace,monospace;font-size:.7rem;color:#60a5fa;">instana-mcp.yml</code>. Drop it into the backend config. Done.</p>
+      </div>
+    </div>
+    <div class="s4-result">
+      ⚡ &nbsp;The backend reads YAML at runtime — existing Rule Engine works unchanged, for every source, forever.
+    </div>
+  </div>
+
+  <!-- ══════ SLIDE 5 — BEFORE / AFTER ══════ -->
+  <div class="slide" id="s5">
+    <div class="eyebrow">What Have We Achieved?</div>
+    <div class="slide-title">From <span>dev cycle</span><br>to minutes of config</div>
+    <div class="s5-grid">
+      <div class="s5-before">
+        <div class="s5-col-label">❌ Before</div>
+        <div class="s5-row"><span>•</span>Write a new Java extractor class</div>
+        <div class="s5-row"><span>•</span>Hardcode vendor JSON paths in code</div>
+        <div class="s5-row"><span>•</span>PR review → compile → redeploy</div>
+        <div class="s5-row"><span>•</span>Rules tied to one specific source</div>
+        <div class="s5-row"><span>•</span>New tool = repeat everything</div>
+      </div>
+      <div class="s5-after">
+        <div class="s5-col-label">✅ After — Canonical Registry</div>
+        <div class="s5-row"><span>•</span>Map fields in the UI</div>
+        <div class="s5-row"><span>•</span>YAML generated automatically</div>
+        <div class="s5-row"><span>•</span>No Java, no recompile, no redeploy</div>
+        <div class="s5-row"><span>•</span>Rules reusable across all sources</div>
+        <div class="s5-row"><span>•</span>New tool = new YAML, same engine</div>
+      </div>
+    </div>
+    <div class="s5-kpis">
+      <div class="s5-kpi"><div class="s5-kpi-val">13</div><div class="s5-kpi-label">signals extracted</div></div>
+      <div class="s5-sep"></div>
+      <div class="s5-kpi"><div class="s5-kpi-val">0</div><div class="s5-kpi-label">lines of Java written</div></div>
+      <div class="s5-sep"></div>
+      <div class="s5-kpi"><div class="s5-kpi-val">98%</div><div class="s5-kpi-label">OOMKilled confidence</div></div>
+      <div class="s5-sep"></div>
+      <div class="s5-kpi"><div class="s5-kpi-val">&lt;5s</div><div class="s5-kpi-label">diagnosis time</div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── NAV ── -->
+<div class="nav">
+  <button class="nav-btn" id="prev" disabled>← Prev</button>
+  <div class="nav-dots" id="dots"></div>
+  <button class="nav-btn" id="next">Next →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const dotsEl = document.getElementById('dots');
+  const prevBtn = document.getElementById('prev');
+  const nextBtn = document.getElementById('next');
+  let cur = 0;
+
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' on' : '');
+    d.addEventListener('click', () => go(i));
+    dotsEl.appendChild(d);
+  });
+
+  function go(n) {
+    slides[cur].classList.remove('active');
+    document.querySelectorAll('.dot')[cur].classList.remove('on');
+    cur = n;
+    slides[cur].classList.add('active');
+    document.querySelectorAll('.dot')[cur].classList.add('on');
+    prevBtn.disabled = cur === 0;
+    nextBtn.disabled = cur === slides.length - 1;
+  }
+
+  prevBtn.addEventListener('click', () => go(cur - 1));
+  nextBtn.addEventListener('click', () => go(cur + 1));
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { if (cur < slides.length - 1) go(cur + 1); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { if (cur > 0) go(cur - 1); }
+  });
+</script>
+</body>
+</html>
